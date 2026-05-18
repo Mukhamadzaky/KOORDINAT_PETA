@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Peta ArcGIS Sederhana</title>
+  <link rel="stylesheet"
+    href="https://js.arcgis.com/4.27/esri/themes/light/main.css">
+  <style>
+    html, body, #viewDiv { height: 100%; margin: 0; padding: 0; }
+    body { font-family: Arial, sans-serif; }
+    #viewDiv { position: absolute; top: 0; bottom: 0; left: 0; right: 0; }
+    #sidePanel {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 280px;
+      max-width: calc(100% - 32px);
+      background: rgba(255,255,255,0.92);
+      border: 1px solid rgba(0,0,0,0.12);
+      border-radius: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+      padding: 16px;
+      z-index: 10;
+    }
+    #sidePanel h2 {
+      margin: 0 0 10px;
+      font-size: 18px;
+      line-height: 1.2;
+    }
+    #sidePanel label {
+      display: block;
+      margin: 10px 0 4px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #sidePanel input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-size: 14px;
+      box-sizing: border-box;
+    }
+    #sidePanel button {
+      margin-top: 12px;
+      width: 100%;
+      padding: 11px 14px;
+      border: none;
+      border-radius: 8px;
+      background: #1e88e5;
+      color: white;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    #sidePanel button:hover { background: #1668b3; }
+    .panel-section { margin-top: 16px; }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 14px;
+    }
+    .marker-symbol {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ff3b30;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.14);
+    }
+    #infoBox {
+      margin-top: 14px;
+      padding: 12px;
+      background: #f9f9f9;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div id="viewDiv"></div>
+  <div id="sidePanel">
+    <div class="panel-header">
+      <h2>Peta Lokasi Pengambilan Sampel</h2>
+    </div>
+    <div class="panel-section">
+      <form id="coordForm">
+        <label for="latInput">Latitude</label>
+        <input id="latInput" type="text" placeholder="-7.123038" />
+        <label for="lngInput">Longitude</label>
+        <input id="lngInput" type="text" placeholder="113.066597" />
+        <button type="submit">Cari Koordinat</button>
+      </form>
+    </div>
+    <div class="panel-section legend">
+      <h3>Legenda</h3>
+      <div class="legend-item">
+        <span class="marker-symbol"></span>
+        Lokasi Pengambilan Sampel
+      </div>
+    </div>
+    <div class="panel-section" id="infoBox">
+      Klik peta atau masukkan koordinat untuk melihat informasi lokasi.
+    </div>
+  </div>
+  <script src="https://js.arcgis.com/4.27/"></script>
+  <script>
+    require([
+      "esri/Map",
+      "esri/views/MapView",
+      "esri/widgets/Search",
+      "esri/widgets/ScaleBar",
+      "esri/widgets/Compass",
+      "esri/Graphic",
+      "esri/layers/GraphicsLayer"
+    ], function(Map, MapView, Search, ScaleBar, Compass, Graphic, GraphicsLayer) {
+
+      const map = new Map({
+        basemap: "satellite"
+      });
+
+      const view = new MapView({
+        container: "viewDiv",
+        map: map,
+        center: [113.066597, -7.123038],
+        zoom: 15
+      });
+
+      const graphicsLayer = new GraphicsLayer();
+      map.add(graphicsLayer);
+
+      const search = new Search({
+        view: view,
+        allPlaceholder: "Cari alamat atau koordinat",
+        includeDefaultSources: true
+      });
+
+      const scaleBar = new ScaleBar({
+        view: view,
+        unit: "metric"
+      });
+
+      const compass = new Compass({
+        view: view
+      });
+
+      view.ui.add(search, "top-right");
+      view.ui.add(compass, "top-left");
+      view.ui.add(scaleBar, "bottom-left");
+
+      function updateInfo(text) {
+        document.getElementById('infoBox').innerHTML = text;
+      }
+
+      function addMarker(longitude, latitude, title, description) {
+        graphicsLayer.removeAll();
+        const point = {
+          type: "point",
+          longitude: longitude,
+          latitude: latitude
+        };
+        const graphic = new Graphic({
+          geometry: point,
+          symbol: {
+            type: "simple-marker",
+            color: [255, 0, 0],
+            size: 14,
+            outline: {
+              color: [255, 255, 255],
+              width: 2
+            }
+          },
+          popupTemplate: {
+            title: title,
+            content: `${description}<br/><strong>Lat:</strong> ${latitude.toFixed(6)}<br/><strong>Lng:</strong> ${longitude.toFixed(6)}`
+          }
+        });
+        graphicsLayer.add(graphic);
+        view.goTo({ center: [longitude, latitude], zoom: 16 });
+        view.popup.open({
+          features: [graphic],
+          location: point
+        });
+      }
+
+      async function reverseGeocode(longitude, latitude) {
+        try {
+          const url = `https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?location=${longitude},${latitude}&langCode=id&f=pjson`;
+          const response = await fetch(url);
+          if (!response.ok) throw new Error('Reverse geocode gagal');
+          const data = await response.json();
+          return data.address || null;
+        } catch (error) {
+          return null;
+        }
+      }
+
+      document.getElementById('coordForm').addEventListener('submit', async function(event) {
+        event.preventDefault();
+        const lat = parseFloat(document.getElementById('latInput').value.trim());
+        const lng = parseFloat(document.getElementById('lngInput').value.trim());
+        if (Number.isNaN(lat) || Number.isNaN(lng)) {
+          updateInfo('⚠️ Masukkan koordinat yang benar.');
+          return;
+        }
+        const address = await reverseGeocode(lng, lat);
+        const title = address ? address.Match_addr : 'Lokasi tujuan';
+        const description = address ? `${address.Address || ''}` : 'Alamat tidak tersedia';
+        addMarker(lng, lat, title, description);
+        updateInfo(`Lokasi: ${title}<br/>Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`);
+      });
+
+      search.on('select-result', function(event) {
+        const lon = event.result.feature.geometry.longitude;
+        const lat = event.result.feature.geometry.latitude;
+        const title = event.result.name || 'Hasil Pencarian';
+        const description = event.result.name || 'Alamat tidak tersedia';
+        addMarker(lon, lat, title, description);
+        updateInfo(`Alamat: ${title}<br/>Lat: ${lat.toFixed(6)}, Lng: ${lon.toFixed(6)}`);
+      });
+
+      view.on('click', async function(event) {
+        const lat = event.mapPoint.latitude;
+        const lon = event.mapPoint.longitude;
+        const address = await reverseGeocode(lon, lat);
+        const title = address ? address.Match_addr : 'Lokasi Klik';
+        const description = address ? `${address.Address || ''}` : 'Alamat tidak tersedia';
+        addMarker(lon, lat, title, description);
+        updateInfo(`Lokasi klik: ${title}<br/>Lat: ${lat.toFixed(6)}, Lng: ${lon.toFixed(6)}`);
+      });
+    });
+  </script>
+</body>
+</html>
